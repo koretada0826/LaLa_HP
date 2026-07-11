@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LaLa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Zen+Old+Mincho:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { width:100%; background:#fff; overflow-x:hidden; }
+  body.locked { overflow:hidden; height:100vh; }        /* イントロ中はスクロール禁止 */
+  canvas { display:block; position:fixed; inset:0; z-index:0; }
+
+  /* ===== HERO（3Dイントロ + ロゴ）===== */
+  #hero{ position:relative; height:100vh; z-index:1; overflow:hidden; }
+
+  #whiteout{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:10; }
+
+  #logo{
+    position:absolute; inset:0; z-index:20;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none;
+  }
+  #logo.show{ opacity:1; }
+  .word{ display:flex; gap:.02em; overflow:hidden; padding:.1em 0; }
+  .ltr{
+    font-family:'Playfair Display', serif;
+    font-size:clamp(80px, 20vw, 240px); font-weight:700; line-height:1;
+    background:linear-gradient(180deg,#c8f6ff 0%, #35c4ff 55%, #22a8ef 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    transform:translateY(-130vh) rotate(-8deg); opacity:0;
+    filter:drop-shadow(0 6px 24px rgba(60,180,255,.35));
+  }
+  .ltr.drop{ animation:fall .95s cubic-bezier(.18,1.4,.35,1) forwards; }
+  @keyframes fall{
+    0%{ transform:translateY(-130vh) rotate(-8deg); opacity:0; }
+    60%{ opacity:1; }
+    80%{ transform:translateY(4%) rotate(1deg); }
+    100%{ transform:translateY(0) rotate(0); opacity:1; }
+  }
+  .tagline{
+    font-family:'Playfair Display', serif; font-style:italic;
+    margin-top:.6em; font-size:clamp(14px,2.4vw,24px); letter-spacing:.35em;
+    color:#4a90c4; opacity:0; transform:translateY(14px);
+    transition:opacity 1.2s ease, transform 1.2s ease; padding-left:.35em;
+  }
+  .tagline.in{ opacity:1; transform:translateY(0); }
+
+  /* ロゴ下のスクロールボタン */
+  .scroll-btn{
+    position:absolute; bottom:6vh; left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+    background:none; border:none; cursor:pointer; pointer-events:auto;
+    opacity:0; transition:opacity 1s ease .2s;
+  }
+  .scroll-btn.in{ opacity:1; }
+  .sb-text{ font-family:'Playfair Display',serif; font-size:11px; letter-spacing:.45em;
+    color:#4a90c4; padding-left:.45em; }
+  .sb-chev{ width:34px; height:34px; border:1px solid rgba(53,196,255,.5); border-radius:50%;
+    position:relative; animation:bob 2s ease-in-out infinite; }
+  .sb-chev::after{ content:''; position:absolute; left:50%; top:44%; width:9px; height:9px;
+    border-right:1.5px solid #35c4ff; border-bottom:1.5px solid #35c4ff;
+    transform:translate(-50%,-50%) rotate(45deg); }
+  @keyframes bob{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(7px);} }
+
+  /* フィルムグレイン & ビネット（HERO内のみ・映画質感）*/
+  #grain{ position:absolute; inset:0; z-index:5; pointer-events:none; opacity:.06;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  #vignette{ position:absolute; inset:0; z-index:6; pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%); }
+
+  /* ===== CONCEPT セクション（アクア）===== */
+  #concept{
+    position:relative; z-index:2; color:#0e3b47; overflow:hidden;
+    padding:13vh 8vw 18vh;
+    background:linear-gradient(160deg,#6fddea 0%, #93e7e5 45%, #d9f6f3 100%);
+  }
+  /* 背景：有機的に変形するブロブ図形（antscr風のシェイプ演出）*/
+  .c-bg{ position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .c-bg span{ position:absolute; opacity:.4;
+    background:linear-gradient(135deg,#ffffff, #b6f2ec);
+    border-radius:42% 58% 63% 37% / 45% 45% 55% 55%;
+    animation:cfloat 15s ease-in-out infinite, morph 13s ease-in-out infinite; }
+  .c-bg span:nth-child(1){ width:360px;height:360px; left:-60px; top:4%; }
+  .c-bg span:nth-child(2){ width:240px;height:240px; right:4%; top:20%; opacity:.32; animation-delay:-4s,-3s; }
+  .c-bg span:nth-child(3){ width:460px;height:460px; right:-100px; bottom:-10%; opacity:.28; animation-delay:-8s,-6s; }
+  .c-bg span:nth-child(4){ width:200px;height:200px; left:18%; bottom:8%; opacity:.3; animation-delay:-2s,-9s; }
+  @keyframes cfloat{ 0%,100%{ transform:translate(0,0);} 50%{ transform:translate(20px,-34px);} }
+  @keyframes morph{
+    0%,100%{ border-radius:42% 58% 63% 37% / 45% 45% 55% 55%; }
+    33%{ border-radius:60% 40% 34% 66% / 63% 34% 66% 37%; }
+    66%{ border-radius:35% 65% 55% 45% / 55% 32% 68% 45%; } }
+
+  .c-inner{ position:relative; z-index:1; max-width:1080px; margin:0 auto; }
+  .eyebrow{ font-family:'Playfair Display',serif; font-weight:700; font-size:clamp(30px,5.5vw,60px);
+    color:#fff; letter-spacing:.01em; text-shadow:0 6px 24px rgba(0,80,90,.15); }
+  .c-ja-label{ font-size:13px; letter-spacing:.4em; color:#0e5561; margin-top:12px; padding-left:.4em; opacity:.85; }
+
+  /* 順番にポップ出現する斜めワード */
+  .pop-words{ margin-top:11vh; display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:.05em .25em; }
+  .pop{ font-family:'Zen Old Mincho',serif; font-weight:700; line-height:1.15;
+    font-size:clamp(38px,8.5vw,104px); color:#fff; display:inline-block;
+    text-shadow:0 12px 34px rgba(0,90,100,.28);
+    opacity:0; transform:translateY(46px) rotate(-10deg) scale(.55); }
+  .pop.in{ animation:popin .68s cubic-bezier(.2,1.7,.45,1) forwards; }
+  @keyframes popin{
+    0%{ opacity:0; transform:translateY(52px) rotate(-12deg) scale(.5); }
+    70%{ opacity:1; transform:translateY(-8px) rotate(4deg) scale(1.09); }
+    100%{ opacity:1; transform:translateY(0) rotate(-4deg) scale(1); } }
+
+  .c-sub2{ text-align:center; font-size:clamp(15px,2.3vw,21px); line-height:2; color:#0e4a56; margin-top:6vh; }
+  .c-sub2 b{ color:#fff; font-weight:700; }
+
+  .c-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-top:11vh; }
+  @media(max-width:760px){ .c-grid{ grid-template-columns:repeat(2,1fr); } }
+  .c-card{ border:1px solid rgba(255,255,255,.6); border-radius:18px; padding:28px 22px;
+    background:rgba(255,255,255,.28); backdrop-filter:blur(8px);
+    transition:transform .5s ease, box-shadow .5s ease, background .5s ease; }
+  .c-card:hover{ transform:translateY(-8px); background:rgba(255,255,255,.55); box-shadow:0 24px 50px -20px rgba(0,90,100,.4); }
+  .c-card .no{ font-family:'Playfair Display',serif; font-style:italic; font-size:26px; color:#fff; }
+  .c-card h3{ font-size:19px; margin:12px 0 10px; letter-spacing:.04em; color:#0c3a45; }
+  .c-card p{ font-size:13px; line-height:1.9; color:#0e4a56; }
+
+  /* ===== PROBLEM セクション（ダーク・編集的）===== */
+  #problem{
+    position:relative; z-index:2; overflow:hidden; color:#e8eefc;
+    padding:20vh 8vw 22vh;
+    background:radial-gradient(120% 100% at 78% 0%, #12244a 0%, #070c18 55%, #04060d 100%);
+  }
+  .p-grid{ position:absolute; inset:0; z-index:0; pointer-events:none;
+    background-image:linear-gradient(rgba(90,130,220,.06) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(90,130,220,.06) 1px,transparent 1px);
+    background-size:64px 64px;
+    -webkit-mask-image:radial-gradient(ellipse at 50% 38%, #000 38%, transparent 82%);
+    mask-image:radial-gradient(ellipse at 50% 38%, #000 38%, transparent 82%); }
+  .p-num{ position:absolute; top:-3vh; left:1vw; z-index:0; pointer-events:none;
+    font-family:'Playfair Display',serif; font-weight:700; font-size:min(40vw,560px); line-height:.8;
+    background:linear-gradient(180deg,#3a63ff,#0a1533); -webkit-background-clip:text; background-clip:text; color:transparent; opacity:.18; }
+  .p-script{ position:absolute; top:12vh; right:5vw; z-index:0; pointer-events:none; white-space:nowrap;
+    font-family:'Playfair Display',serif; font-style:italic; font-size:clamp(56px,12vw,190px); color:rgba(120,160,255,.09); }
+  .p-inner{ position:relative; z-index:1; max-width:1000px; margin:0 auto; }
+  .p-title{ font-family:'Playfair Display',serif; font-weight:700; font-size:clamp(46px,11vw,128px); line-height:1; letter-spacing:.02em;
+    background:linear-gradient(90deg,#8fb8ff,#3f6dff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .p-jaLabel{ margin-top:16px; font-size:clamp(15px,2.6vw,22px); letter-spacing:.14em; color:#8fb0e8; }
+  .p-lines{ margin-top:13vh; font-family:'Zen Old Mincho',serif; }
+  .p-line{ line-height:1.9; color:#d7e2f7; font-size:clamp(18px,3vw,30px); margin:.15em 0; }
+  .p-line.big{ font-size:clamp(44px,10vw,120px); font-weight:700; margin:.2em 0 .55em; letter-spacing:.04em;
+    background:linear-gradient(180deg,#ffffff,#7fa8ff); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 70px rgba(80,130,255,.35); }
+  .p-line.small{ font-size:clamp(16px,2.4vw,24px); color:#9fb2d4; }
+  .p-exit{ margin-top:13vh; display:flex; justify-content:center; }
+  .p-exit-label{ font-family:'Playfair Display',serif; letter-spacing:.5em; font-size:14px; padding:10px 26px; padding-left:calc(.5em + 6px);
+    border:1px solid rgba(80,220,140,.5); color:#57e39a; border-radius:6px;
+    box-shadow:0 0 34px rgba(80,220,140,.28); animation:flicker 5s infinite; }
+  @keyframes flicker{ 0%,88%,100%{opacity:.62;} 90%{opacity:.12;} 92%{opacity:.6;} 94%{opacity:.2;} 96%{opacity:.55;} }
+
+  /* スクロールで出現 */
+  .reveal{ opacity:0; transform:translateY(40px); transition:opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in{ opacity:1; transform:none; }
+  .reveal.d1{ transition-delay:.12s;} .reveal.d2{ transition-delay:.24s;}
+  .reveal.d3{ transition-delay:.36s;} .reveal.d4{ transition-delay:.48s;}
+
+  #replay{
+    position:fixed; bottom:20px; right:22px; z-index:30;
+    font-family:'Playfair Display',serif; font-size:13px; letter-spacing:.2em;
+    color:#7fb8dd; background:rgba(255,255,255,.5); border:1px solid rgba(53,196,255,.4);
+    padding:8px 16px; border-radius:40px; cursor:pointer; opacity:0;
+    transition:opacity .6s ease, background .3s ease; backdrop-filter:blur(6px); }
+  #replay.in{ opacity:1; }
+  #replay:hover{ background:rgba(53,196,255,.18); }
+
+  #err{ position:fixed; inset:0; z-index:99; display:none; align-items:center; justify-content:center;
+    color:#fff; font-family:sans-serif; text-align:center; padding:40px; background:#100; }
+</style>
+</head>
+<body class="locked">
+  <!-- ===== HERO：3Dイントロ → 白い光 → LaLa ===== -->
+  <section id="hero">
+    <div id="whiteout"></div>
+    <div id="vignette"></div>
+    <div id="grain"></div>
+    <div id="logo">
+      <div class="word">
+        <span class="ltr">L</span><span class="ltr">a</span><span class="ltr">L</span><span class="ltr">a</span>
+      </div>
+      <div class="tagline">〜 キャリアに選択肢を 〜</div>
+      <button id="scrollBtn" class="scroll-btn" aria-label="スクロール">
+        <span class="sb-text">SCROLL</span>
+        <span class="sb-chev"></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== CONCEPT ===== -->
+  <section id="concept">
+    <div class="c-bg"><span></span><span></span><span></span><span></span></div>
+    <div class="c-inner">
+      <div class="eyebrow reveal">Concept</div>
+      <div class="c-ja-label reveal d1">コンセプト</div>
+
+      <!-- 順番に斜めポップ出現 -->
+      <div id="popWords" class="pop-words">
+        <span class="pop">痩せて！</span>
+        <span class="pop">キレイになって！</span>
+        <span class="pop">稼ぐ！</span>
+      </div>
+      <p class="c-sub2 reveal d2">
+        そして、<b>身体的・精神的・社会的・経済的</b>——4つの「自立」を目指すジム。
+      </p>
+
+      <div class="c-grid">
+        <div class="c-card reveal d1"><div class="no">01</div><h3>身体的自立</h3>
+          <p>専属トレーナーが伴走。痩せて、キレイになって、健康な身体を取り戻す。</p></div>
+        <div class="c-card reveal d2"><div class="no">02</div><h3>精神的自立</h3>
+          <p>職業を隠さず通える安心の環境で、心の安定と自己肯定を育てる。</p></div>
+        <div class="c-card reveal d3"><div class="no">03</div><h3>社会的自立</h3>
+          <p>仲間と学びのつながりで、閉じた世界から社会へ踏み出す。</p></div>
+        <div class="c-card reveal d4"><div class="no">04</div><h3>経済的自立</h3>
+          <p>“稼ぐ力”を土台に、将来への選択肢を自分の手で広げていく。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PROBLEM（デザイン性重視・ダーク編集的）===== -->
+  <section id="problem">
+    <div class="p-grid"></div>
+    <div class="p-num reveal">01</div>
+    <div class="p-script reveal">Problem</div>
+    <div class="p-inner">
+      <h2 class="p-title reveal">PROBLEM</h2>
+      <div class="p-jaLabel reveal d1">― 当社が考える夜職業界の問題 ―</div>
+
+      <div class="p-lines">
+        <p class="p-line reveal">夜職は、入り口は広いのに、</p>
+        <p class="p-line big reveal d1">出口が、ない。</p>
+        <p class="p-line small reveal d2">「気づいたら、何年も経っていた」</p>
+        <p class="p-line small reveal d3">「辞めたいのに、辞められない」</p>
+        <p class="p-line small reveal d4">——そんな声を、私たちは何百人ものお客様から聞いてきました。</p>
+      </div>
+
+      <div class="p-exit reveal d2">
+        <span class="p-exit-label">EXIT</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="replay">↻ REPLAY</div>
+  <div id="err"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+try {
+  // ============================================================
+  // シーン基礎
+  // ============================================================
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05030a);
+  // 原則3: 奥行き。フォグで遠くを闇に沈め、ネオンが霧の中に消える歌舞伎町の空気を作る
+  scene.fog = new THREE.FogExp2(0x0a0512, 0.021);
+
+  const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 400);
+  camera.position.set(0, 3.2, 46);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  document.body.appendChild(renderer.domElement);
+
+  // ============================================================
+  // ポストプロセス: Bloom = ネオンの“光”を作る心臓部（原則4: 光で感情）
+  // ============================================================
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.85, 0.5, 0.28);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // ============================================================
+  // ネオン看板テクスチャを Canvas で生成
+  // ============================================================
+  const NEON_COLORS = ['#ff2d95','#b026ff','#ff2b2b','#ff6ec7','#00e5ff','#ffcc33','#ff5e7a','#8a2be2'];
+  const VWORDS = ['美 人','華 恋','恋','夜','会 員 制','歌 舞 伎 町','ホ ス ト','千 恋','舞','花','月 夜','恋 空 間'];
+  const HWORDS = ['club','LOUNGE','BAR','SNACK','KARAOKE','MEMBERS','華恋','美人','CLUB','VIP','24H','営業中'];
+
+  function baseSign(w, h){
+    const c = document.createElement('canvas'); c.width=w; c.height=h;
+    return { c, ctx:c.getContext('2d') };
+  }
+  // 縦型のネオン管看板（写真の突き出し看板）
+  function verticalSign(){
+    const { c, ctx } = baseSign(256, 768);
+    const col = NEON_COLORS[(Math.random()*NEON_COLORS.length)|0];
+    ctx.fillStyle = '#080209'; ctx.fillRect(0,0,256,768);
+    // 発光ボーダー
+    ctx.strokeStyle = col; ctx.lineWidth = 10; ctx.shadowColor = col; ctx.shadowBlur = 40;
+    ctx.strokeRect(22,22,212,724);
+    // 縦書き文字（ネオン色＝彩度を保つ。白飛びさせない）
+    const word = VWORDS[(Math.random()*VWORDS.length)|0].split(' ');
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    const fs = Math.min(150, 620/word.length);
+    ctx.font = `700 ${fs}px "Hiragino Sans","Yu Gothic",sans-serif`;
+    const step = 700/word.length;
+    word.forEach((ch,i)=>{
+      const y = 60 + step*(i+0.5);
+      ctx.shadowBlur = 30; ctx.shadowColor = col; ctx.fillStyle = col; ctx.fillText(ch, 128, y); // 色のグロー
+      ctx.shadowBlur = 6;  ctx.fillStyle = '#fff5fb'; ctx.font = `700 ${fs*0.9}px "Hiragino Sans","Yu Gothic",sans-serif`; ctx.fillText(ch, 128, y); // 細い白コア
+      ctx.font = `700 ${fs}px "Hiragino Sans","Yu Gothic",sans-serif`;
+    });
+    return { tex:new THREE.CanvasTexture(c), aspect:256/768 };
+  }
+  // 横型のボックス看板
+  function boxSign(){
+    const { c, ctx } = baseSign(512, 260);
+    const col = NEON_COLORS[(Math.random()*NEON_COLORS.length)|0];
+    ctx.fillStyle = '#0a0206'; ctx.fillRect(0,0,512,260);
+    ctx.strokeStyle = col; ctx.lineWidth = 8; ctx.shadowColor = col; ctx.shadowBlur = 34;
+    ctx.strokeRect(16,16,480,228);
+    const word = HWORDS[(Math.random()*HWORDS.length)|0];
+    ctx.shadowBlur = 30; ctx.fillStyle = col; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font = `700 120px "Playfair Display","Hiragino Sans",serif`;
+    ctx.fillText(word, 256, 130);
+    return { tex:new THREE.CanvasTexture(c), aspect:512/260 };
+  }
+
+  function makeSignMesh(type){
+    const s = type==='v' ? verticalSign() : boxSign();
+    const h = type==='v' ? (3.2 + Math.random()*2.5) : (1.4 + Math.random()*0.8);
+    const geo = new THREE.PlaneGeometry(h*s.aspect, h);
+    const mat = new THREE.MeshBasicMaterial({ map:s.tex, transparent:true });
+    mat.toneMapped = false; // Bloomにしっかり拾わせる
+    return new THREE.Mesh(geo, mat);
+  }
+
+  // ============================================================
+  // 街を組み立てる: 両側のビル + 大量のネオン看板
+  // ============================================================
+  const world = new THREE.Group(); scene.add(world);
+
+  // Blenderで組んだ実ビル群を読み込む（assets/city.glb）
+  let cityBox = null;
+  const loader = new GLTFLoader();
+  loader.load('assets/city.glb', (gltf)=>{
+    const city = gltf.scene;
+    city.traverse(o=>{
+      if(o.isMesh && o.material){
+        const m = o.material;
+        if(/win_warm/.test(m.name)) m.emissiveIntensity = 7;
+        else if(/win_cool/.test(m.name)) m.emissiveIntensity = 6;
+        else if(/shop/.test(m.name)) m.emissiveIntensity = 6;
+        else if(/concrete/.test(m.name)) m.color.multiplyScalar(2.2); // 面が光を拾いやすく
+        // 発光マテリアル（窓・看板）はBloomに強く拾わせる
+        if(m.emissive && (m.emissiveIntensity||0) > 1.5) m.toneMapped = false;
+      }
+    });
+    world.add(city);
+    cityBox = new THREE.Box3().setFromObject(city);
+    console.log('[CITY bbox] min', JSON.stringify(cityBox.min), 'max', JSON.stringify(cityBox.max));
+    window.__city = city;
+  }, undefined, (e)=> console.error('[GLB load error]', e));
+
+  scene.add(new THREE.AmbientLight(0x2a2240, 2.4));
+  const fill = new THREE.HemisphereLight(0x3a2a55, 0x0a0510, 1.1); scene.add(fill); // 上からの弱い青紫でビルの面に陰影
+  // ネオンの照り返し: コンクリ壁に色が乗って“濡れた歌舞伎町”の質感になる
+  const spill = [[0xff3aa0, 46],[0x00d0ff, 34],[0xff2b6a, 22],[0xb060ff, 10]];
+  for(const [c, z] of spill){
+    const pl = new THREE.PointLight(c, 120, 34, 1.6); pl.position.set((z%20>10?-1:1)*3.5, 6.5, z); scene.add(pl);
+  }
+
+  // 看板を通り沿いにばらまく
+  const reflMat = () => new THREE.MeshBasicMaterial({ color:0xff66c4, transparent:true, opacity:0.10 });
+  // GLBビルの面に、読める日本語ネオン看板（テキスト付き）を重ねる。短い通り z∈[0,50]
+  for(let z=50; z>0; z -= 2.4){
+    for(const side of [-1, 1]){
+      if(Math.random() < 0.6){
+        const m = makeSignMesh(Math.random()<0.7?'v':'h');
+        m.position.set(side*5.25, 1.6 + Math.random()*9, z);
+        m.rotation.y = side>0 ? -Math.PI/2 : Math.PI/2;
+        world.add(m);
+      }
+      if(Math.random() < 0.5){
+        // カメラ正面向きの突き出し看板（駆け抜け感の主役）
+        const p = makeSignMesh('v');
+        p.position.set(side*(4.5+Math.random()*0.6), 1.5 + Math.random()*8.5, z-0.6);
+        world.add(p);
+        const r = p.clone(); r.material = reflMat();
+        r.position.y = -p.position.y*0.55; r.scale.y = -1.6; world.add(r);
+      }
+    }
+  }
+
+  // 通りの奥に待つ「白い光」— 柔らかい光の球。ここへ突入してホワイトアウトする
+  function glowTex(){
+    const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d');
+    const g=x.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.7)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g; x.fillRect(0,0,128,128); return new THREE.CanvasTexture(c);
+  }
+  const lightSprite = new THREE.Mesh(
+    new THREE.PlaneGeometry(11, 13),
+    new THREE.MeshBasicMaterial({ map:glowTex(), transparent:true, blending:THREE.AdditiveBlending, depthWrite:false })
+  );
+  lightSprite.material.toneMapped = false;
+  lightSprite.position.set(0, 4.5, -13); scene.add(lightSprite);
+
+  // 街灯のグロー
+  for(let z=48; z>0; z-=13){
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,12),
+      new THREE.MeshBasicMaterial({color:0xfff2cc})); g.material.toneMapped=false;
+    g.position.set((Math.random()<.5?-1:1)*4.6, 9.5, z); scene.add(g);
+  }
+
+  // ============================================================
+  // タイムライン制御
+  // ============================================================
+  const clock = new THREE.Clock();
+  const START_Z = 56, END_Z = -6;   // 短い通り z∈[-8,52] を通り抜ける
+  const FLY_DUR = 6.0;      // 駆け抜け時間
+  let phase = 'fly', lettersFired = false;
+  const whiteout = document.getElementById('whiteout');
+  const logo = document.getElementById('logo');
+  const letters = document.querySelectorAll('.ltr');
+
+  // マウスで視差（原則2/3: lerpで遅れて追従）
+  const mouse = { x:0, y:0 }, target = { x:0, y:0 };
+  addEventListener('mousemove', e=>{ target.x = (e.clientX/innerWidth-0.5); target.y = (e.clientY/innerHeight-0.5); });
+
+  const easeInPow = t => t*t*t;       // 徐々に加速して光へ突入
+  const lerp = (a,b,t)=> a+(b-a)*t;
+
+  function fireLetters(){
+    logo.classList.add('show');
+    letters.forEach((l,i)=> setTimeout(()=> l.classList.add('drop'), i*380));
+    setTimeout(()=>{ document.querySelector('.tagline').classList.add('in');
+                     document.getElementById('scrollBtn').classList.add('in');
+                     document.getElementById('replay').classList.add('in');
+                     document.body.classList.remove('locked');   // スクロール解禁
+    }, letters.length*380 + 700);
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    if(phase==='pause'){ composer.render(); return; }
+    if(phase==='fly'){
+      const p = Math.min(t / FLY_DUR, 1);
+      camera.position.z = lerp(START_Z, END_Z, easeInPow(p));
+      // 微妙な横揺れ＝生きた手持ちカメラ感
+      camera.position.x = Math.sin(t*0.8)*0.35 + lerp(0,target.x,0.06)*2.2;
+      camera.position.y = 3.2 + Math.sin(t*1.3)*0.12 - target.y*0.8;
+      camera.lookAt(0, 3.4, camera.position.z - 20);
+
+      // 終盤: 白い光が膨張し、Bloomと露出を上げて“光に呑まれる”
+      if(p > 0.72){
+        const k = (p-0.72)/0.28;
+        lightSprite.scale.setScalar(1 + k*14);
+        bloom.strength = 1.15 + k*2.2;
+        renderer.toneMappingExposure = 1.05 + k*1.2;
+        whiteout.style.opacity = Math.max(0, (k-0.55)/0.45).toFixed(3);
+      }
+      if(p >= 1 && !lettersFired){
+        lettersFired = true; phase='logo';
+        whiteout.style.opacity = 1;
+        fireLetters();
+      }
+    }
+
+    // マウス視差の追従（lerp）
+    mouse.x = lerp(mouse.x, target.x, 0.05);
+    world.rotation.y = mouse.x * 0.03;
+
+    composer.render();
+  }
+  animate();
+
+  // デバッグ: 街の途中でフレームを固定して色を確認する用フック
+  window.__scrub = (z=10)=>{ phase='pause';
+    camera.position.set(0,3.4,z); camera.lookAt(0,3.6,z-20); composer.render(); return 'scrubbed z='+z; };
+
+  // リサイズ
+  addEventListener('resize', ()=>{
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  });
+
+  // ---- スクロール制御 ----
+  document.getElementById('scrollBtn').addEventListener('click',
+    ()=> document.getElementById('concept').scrollIntoView({behavior:'smooth'}));
+
+  // スクロールで .reveal をフェードイン
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold:0.18 });
+  document.querySelectorAll('.reveal').forEach(el=> io.observe(el));
+
+  // コンセプトの「痩せて！キレイに！稼ぐ！」を順番にポップ出現
+  const popWrap = document.getElementById('popWords');
+  if(popWrap){
+    const pio = new IntersectionObserver((entries)=>{
+      entries.forEach(e=>{ if(e.isIntersecting){
+        [...popWrap.querySelectorAll('.pop')].forEach((w,i)=> setTimeout(()=> w.classList.add('in'), 200 + i*430));
+        pio.disconnect();
+      }});
+    }, { threshold:0.45 });
+    pio.observe(popWrap);
+  }
+
+  // リプレイ
+  document.getElementById('replay').addEventListener('click', ()=> location.reload());
+
+} catch(e){
+  const err = document.getElementById('err');
+  err.style.display='flex';
+  err.textContent = '3Dの初期化に失敗しました（ネット接続でThree.jsを読み込みます）: ' + e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+/* ネオン街の駆け抜け → 白い光 → LaLa の導入（three.js） */
+.heroNeon{
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: #05030a;
+  isolation: isolate;   /* イントロ内で完結させ、下のセクションを覆わない */
+}
+.canvasMount{
+  position: absolute;   /* ヒーロー内に固定＝スクロールで一緒に流れ去る */
+  inset: 0;
+  z-index: 0;
+}
+.canvasMount canvas{ display: block; }
+
+.vignette{
+  position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%);
+}
+
+/* 白い光でのホワイトアウト */
+.whiteout{
+  position: absolute; inset: 0; background: #fff; opacity: 0;
+  pointer-events: none; z-index: 10;
+}
+
+/* LaLa ロゴ（白い光の中に落ちてくる） */
+.logo{
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+}
+.logo.show{ opacity: 1; }
+.word{ display: flex; gap: .02em; overflow: hidden; padding: .1em 0; }
+.ltr{
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(80px, 20vw, 240px); font-weight: 700; line-height: 1;
+  background: linear-gradient(180deg,#c8f6ff 0%, #35c4ff 55%, #22a8ef 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  transform: translateY(-130vh) rotate(-8deg); opacity: 0;
+  filter: drop-shadow(0 6px 24px rgba(60,180,255,.35));
+}
+.ltr.drop{ animation: fall .95s cubic-bezier(.18,1.4,.35,1) forwards; }
+@keyframes fall{
+  0%{ transform: translateY(-130vh) rotate(-8deg); opacity: 0; }
+  60%{ opacity: 1; }
+  80%{ transform: translateY(4%) rotate(1deg); }
+  100%{ transform: translateY(0) rotate(0); opacity: 1; }
+}
+.tagline{
+  font-family: 'Playfair Display', serif; font-style: italic;
+  margin-top: .6em; font-size: clamp(14px,2.4vw,24px); letter-spacing: .35em;
+  color: #4a90c4; opacity: 0; transform: translateY(14px);
+  transition: opacity 1.2s ease, transform 1.2s ease; padding-left: .35em;
+}
+.tagline.in{ opacity: 1; transform: translateY(0); }
+
+.scrollBtn{
+  position: absolute; bottom: 6vh; left: 50%; transform: translateX(-50%);
+  z-index: 21;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  background: none; border: none; cursor: pointer;
+  opacity: 0; transition: opacity 1s ease .2s;
+}
+.scrollBtn.in{ opacity: 1; }
+.sbText{ font-family: 'Playfair Display',serif; font-size: 11px; letter-spacing: .45em; color: #4a90c4; padding-left: .45em; }
+.sbChev{ width: 34px; height: 34px; border: 1px solid rgba(53,196,255,.5); border-radius: 50%; position: relative; animation: bob 2s ease-in-out infinite; }
+.sbChev::after{ content:''; position:absolute; left:50%; top:44%; width:9px; height:9px;
+  border-right:1.5px solid #35c4ff; border-bottom:1.5px solid #35c4ff; transform:translate(-50%,-50%) rotate(45deg); }
+@keyframes bob{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(7px);} }
